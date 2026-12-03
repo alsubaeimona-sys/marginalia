@@ -279,9 +279,10 @@ const SITE_PLAYLIST = { "ft.com":"Money and markets", "review.firstround.com":"R
 function renderCapture(){
   main.textContent = "";
   const found = (incoming.match(/https?:\/\/\S+/) || [])[0] || "";
-  const rest = incoming.replace(found, "").replace(/\s+/g, " ").trim();
+  const rest = incoming.replace(found, "").replace(/\s+/g, " ").trim().replace(/\s+[|–—-]\s+(The New Yorker|Financial Times|FT|The Atlantic|The New York Times|Substack)$/i, "");
   const existing = found ? data.readings.find((r) => urlKey(r.url) === urlKey(found)) : null;
-  const looksLikeTitle = rest && rest.length <= 140 && !/[.!?]["”]?$/.test(rest);
+  // Apps share "Headline + link". A short line that does not end in a full stop is a headline, even with ? or !
+  const looksLikeTitle = rest && rest.length <= 140 && !/\.["”]?$/.test(rest);
   let host = ""; try { host = new URL(found).hostname.replace(/^www\./, ""); } catch {}
   const cancel = el("button", "back", "← Cancel"); cancel.onclick = () => { incoming = null; view = null; authMsg = ""; render(); };
   main.append(cancel, el("h1", "", "Save"), el("p", "sub", existing ? "Already on your list: adding a quote" : found ? host : "A quote"));
