@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Marginalia">
+<meta name="robots" content="noindex,nofollow">
+<title>Marginalia</title>
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#ffffff">
+<style>
+:root{--bg:#faf8f3;--ink:#1f1d1a;--soft:#6b665c;--faint:#a39d90;--line:#e6e1d5;--accent:#c2532b;--tint:#f6e9e2;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:-apple-system,system-ui,"Helvetica Neue",sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#191816;--ink:#ece8df;--soft:#a8a295;--faint:#77725f;--line:#33302a;--accent:#e58a63;--tint:#3a261d}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-text-size-adjust:100%}
+#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 28px) 24px 0}
+main{flex:1}
+h1{font:500 30px/1.15 var(--serif);margin:0}
+.sub{font-size:14px;color:var(--faint);margin:4px 0 26px}
+.label{font-size:12px;color:var(--faint);margin:0 0 6px}
+.next-title{font:500 21px/1.3 var(--serif);margin:0;color:var(--ink);text-decoration:none;display:block}
+.src{font-size:13px;color:var(--soft);margin:5px 0 0}
+.pl{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:16px 0;color:inherit;font:inherit;cursor:pointer}
+.pl:last-of-type{border-bottom:1px solid var(--line)}
+.pl-row{display:flex;justify-content:space-between;align-items:baseline;font-size:17px}
+.pl-row span:last-child{font-size:14px;color:var(--faint)}
+.bar{height:2px;background:var(--line);margin-top:11px}
+.bar div{height:2px;background:var(--accent)}
+.back{background:none;border:0;padding:0;margin:0 0 14px;font:inherit;font-size:14px;color:var(--soft);cursor:pointer}
+.item{display:flex;gap:14px;align-items:flex-start;border-top:1px solid var(--line);padding:15px 0}
+.tick{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--faint);background:none;margin-top:1px;cursor:pointer;color:var(--bg);font-size:14px;line-height:1;padding:0}
+.tick.on{background:var(--accent);border-color:var(--accent)}
+.item a{font:17px/1.35 var(--serif);color:var(--ink);text-decoration:none}
+.item.done a{color:var(--faint)}
+.move{font:inherit;font-size:13px;color:var(--soft);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer;-webkit-appearance:none;appearance:none;width:36px;vertical-align:baseline}
+.pills{display:flex;gap:8px;margin-bottom:30px}
+.pill{font:inherit;font-size:13px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer}
+.pill.on{background:var(--tint);border-color:var(--tint);color:var(--accent)}
+.kind{font-size:12px;color:var(--accent);margin:0 0 12px}
+.card-text{font:21px/1.5 var(--serif);margin:0}
+.card-text.long{font-size:17px;line-height:1.55}
+.card-body{font:16px/1.6 var(--serif);color:var(--soft);margin:16px 0 0}
+.more{background:none;border:0;padding:0;margin-top:12px;font:inherit;font-size:13px;color:var(--soft);text-decoration:underline;cursor:pointer}
+.card-foot{display:flex;justify-content:space-between;align-items:center;margin:30px 0 20px}
+.quiet{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;color:var(--faint);cursor:pointer}
+.go{font:inherit;font-size:15px;padding:10px 20px;border-radius:999px;border:1px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+.undo{font-size:13px;color:var(--soft);margin:0 0 12px}
+.undo button{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+nav{position:sticky;bottom:0;background:var(--bg);display:flex;justify-content:center;gap:44px;padding:14px 0 calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid var(--line);margin-top:24px}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:0 0 4px;font:inherit;font-size:15px;color:var(--faint);cursor:pointer}
+nav button.on{color:var(--ink);border-color:var(--accent)}
+.field{width:100%;font:inherit;font-size:17px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink);margin-bottom:10px}
+textarea.field{resize:vertical;font-size:16px}
+.syncline{font-size:13px;color:var(--faint);margin:22px 0 0}
+.syncline button{background:none;border:0;padding:0;font:inherit;color:var(--soft);text-decoration:underline;cursor:pointer}
+.linkish{background:none;border:0;padding:0;font:inherit;font-size:13px;color:var(--soft);text-decoration:underline;cursor:pointer}
+.rv{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:16px 0;color:inherit;font:inherit;cursor:pointer}
+.rv-kind{font-size:12px;color:var(--accent);margin:0 0 6px}
+.rv-text{font:17px/1.4 var(--serif);margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.swipe{min-height:46vh;touch-action:pan-y}
+.go:disabled{opacity:.3}
+.split{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.upnext{background:var(--tint);border-radius:18px;padding:18px 20px 16px;margin-bottom:22px}
+.upnext .label{color:var(--accent)}
+.upnext .src{margin-top:12px}
+.tagrow{flex-wrap:wrap;margin:-18px 0 26px}
+.tag{font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;white-space:pre}
+.tag.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tag.add{border-style:dashed}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.taginput{font:inherit;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--accent);background:none;color:var(--ink);width:120px;outline:none}
+.rv.q .rv-text{border-left:2px solid var(--accent);padding-left:12px}
+.card-text.q::before{content:"\201C";display:block;font-size:56px;line-height:.62;color:var(--accent);margin-bottom:4px}
+.swipe{animation:slide .22s ease}
+@keyframes slide{from{opacity:0;transform:translateX(var(--from,0))}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.swipe{animation:none}}
+.tick{transition:background .15s,border-color .15s}
+.pl:active,.rv:active{opacity:.6}
+.search{width:100%;font:inherit;font-size:16px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);margin:-10px 0 22px;-webkit-appearance:none;appearance:none}
+.search:focus{outline:none;border-color:var(--accent)}
+.resume{display:block;width:100%;text-align:left;background:var(--tint);border:0;border-radius:16px;padding:14px 18px;margin-bottom:18px;color:inherit;font:inherit;cursor:pointer}
+.resume .label{color:var(--accent)}
+.resume .rv-text{-webkit-line-clamp:2}
+.empty{font:18px/1.5 var(--serif);color:var(--soft)}
+
+/* ---------- newspaper look: white paper, black ink, one red used sparingly ---------- */
+:root{--bg:#fff;--ink:#111;--soft:#4a4a4a;--faint:#8c8c8c;--line:#dcdcdc;--accent:#b3261e;--tint:#f5f5f3;--serif:"New York",ui-serif,Georgia,"Times New Roman",serif}
+@media (prefers-color-scheme:dark){:root{--bg:#fff;--ink:#111;--soft:#4a4a4a;--faint:#8c8c8c;--line:#dcdcdc;--accent:#b3261e;--tint:#f5f5f3}}
+html{color-scheme:light}
+h1{font:700 36px/1.05 var(--serif);letter-spacing:-.02em}
+.sub{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--soft);margin:8px 0 22px;padding-bottom:10px;border-bottom:3px double var(--ink)}
+.label,.kind,.rv-kind{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+.upnext{background:none;border-radius:0;padding:0 0 16px;margin-bottom:6px;border-bottom:1px solid var(--ink)}
+.upnext .label,.resume .label,.kind{color:var(--accent)}
+.next-title{font:700 25px/1.18 var(--serif);letter-spacing:-.01em}
+.pl{border-top:0;border-bottom:1px solid var(--line);padding:15px 0}
+.pl:last-of-type{border-bottom:1px solid var(--ink)}
+.pl-row{font:600 18px/1.2 var(--serif)}
+.pl-row span:last-child{font:13px var(--sans);color:var(--soft)}
+.bar{height:2px;background:var(--line);margin-top:10px}.bar div{background:var(--ink)}
+.item{border-top:0;border-bottom:1px solid var(--line)}
+.item a{font:600 18px/1.3 var(--serif)}
+.tick{border-radius:2px;border:1.5px solid var(--ink);width:22px;height:22px}
+.tick.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pills{gap:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.pill{border:0;border-radius:0;padding:0 0 8px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);border-bottom:2px solid transparent;margin-bottom:-1px}
+.pill.on{background:none;color:var(--ink);border-bottom-color:var(--ink)}
+.tagrow{gap:6px;margin:-8px 0 20px;border-bottom:0}
+.tag{border-radius:0;border:1px solid var(--line);color:var(--soft);padding:4px 8px}
+.tag.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tag.add{border-style:dashed;border-color:var(--faint)}
+.taginput{border-radius:0;border-color:var(--ink)}
+.rv{border-top:0;border-bottom:1px solid var(--line);padding:15px 0}
+.rv-text{font:17px/1.42 var(--serif)}
+.rv.q .rv-text{border-left:2px solid var(--ink)}
+.card-text{font:22px/1.45 var(--serif)}
+.card-text.q::before{color:var(--ink)}
+.card-body{color:var(--soft)}
+.resume{background:none;border-radius:0;padding:0 0 14px;margin-bottom:4px;border-bottom:1px solid var(--ink)}
+.go{border-radius:0;border:1.5px solid var(--ink);font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:11px 18px}
+.search,.field{border-radius:0;border:0;border-bottom:1px solid var(--ink);padding-left:0;padding-right:0}
+.search:focus{border-color:var(--accent)}
+textarea.field{border:1px solid var(--ink);padding:12px}
+.undo button,.syncline button{color:var(--ink)}
+nav{border-top:1px solid var(--ink);gap:40px}
+nav button{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;border-bottom-width:2px}
+nav button.on{border-color:var(--ink)}
+.mynote{margin-top:20px}
+.notebox{display:block;width:100%;text-align:left;border:0;background:var(--tint);padding:11px 13px;font:15px/1.5 var(--sans);color:var(--ink);cursor:pointer;white-space:pre-wrap}
+.notebox.empty-note{color:var(--faint)}
+.noteedit{display:block;width:100%;border:0;border-left:2px solid var(--ink);background:var(--tint);padding:11px 13px;font:16px/1.5 var(--sans);color:var(--ink);resize:vertical;outline:none;border-radius:0}
+.noteacts{display:flex;gap:18px;margin-top:8px}
+.card-text,.rv-text,.notebox{overflow-wrap:anywhere}
+.textedit{display:block;width:100%;border:1px solid var(--ink);border-radius:0;background:none;padding:12px;font:17px/1.5 var(--serif);color:var(--ink);resize:vertical;outline:none}
+</style>
+</head>
+<body>
+<div id="app"><main id="main"></main>
+<nav><button data-tab="readings">Readings</button><button data-tab="review">Review</button></nav></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ---- storage seam: today this browser only; Supabase replaces these two functions later ----
+const KEY = "marginalia_app_state_v1";
+function loadState(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+function saveState(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+const state = Object.assign({ read:{}, removed:{}, moved:{}, tags:{}, notes:{}, tab:"readings" }, loadState());
+
+let data = { buckets:["Running a startup","AI and robotics","Work and the office","Essays and culture","Money and markets"], readings:[], quotes:[], commonplace:[] };
+let openBucket = null, openCard = null, filter = "all", tagFilter = null, addingTag = false, editingNote = false, editingText = false, lastDir = 0, expanded = false, lastRemoved = null;
+const main = document.getElementById("main");
+
+// ---- cloud (Supabase): signed in = the online list is the truth; signed out = this browser only ----
+const cfg = window.MARGINALIA_CONFIG;
+const sb = (window.supabase && cfg) ? window.supabase.createClient(cfg.url, cfg.key) : null;
+let user = null, view = null, quoteFor = null, pendingEmail = "", authMsg = "";
+async function push(id, patch){
+  const { error } = await sb.from("items").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) { authMsg = "Couldn't save that change. Check your connection."; render(); }
+}
+function setRead(r, v){ if (user) { r.read = v; push(r.id, { is_read: v }); } else { state.read[r.id] = v; saveState(); } }
+function setBucket(r, b){ if (user) { r.bucket = b; push(r.id, { bucket: b }); } else { state.moved[r.id] = b; saveState(); } }
+function setRemoved(c, v){ if (user) { c.removed = v; push(c.id, { removed: v }); } else { if (v) state.removed[c.id] = true; else delete state.removed[c.id]; saveState(); } }
+const tagsOf = (c) => (user ? (c.tags || []) : (state.tags[c.id] || c.tags || []));
+function setTags(c, tags){ if (user) { c.tags = tags; push(c.id, { tags }); } else { state.tags[c.id] = tags; saveState(); } }
+const noteOf = (c) => (user ? (c.note || "") : (state.notes[c.id] ?? c.note ?? ""));
+function setNote(c, v){ if (user) { c.note = v; push(c.id, { note: v || null }); } else { state.notes[c.id] = v; saveState(); } }
+// Editing a quote keeps the first wording in orig_body, so the Chrome add-on still recognizes it.
+function setText(c, v){
+  if (!v || v === c.text) return;
+  if (user) { const patch = { body: v }; if (!c.orig) { c.orig = c.text; patch.orig_body = c.text; } c.text = v; push(c.id, patch); }
+  else { authMsg = "Sign in to edit quotes."; }
+}
+const isRemoved = (c) => (user ? !!c.removed : !!state.removed[c.id]);
+function snapshotRows(){
+  return [
+    ...data.readings.map((r) => ({ id: r.id, kind: "reading", title: r.title, url: r.url, site: r.site, bucket: bucketOf(r), is_read: !!isRead(r), saved_on: r.date, note: r.note || null, removed: !!state.removed[r.id] })),
+    ...data.quotes.map((q) => ({ id: q.id, kind: "quote", body: q.text, note: q.note || null, url: q.url, site: q.site, saved_on: q.date, removed: !!state.removed[q.id], tags: state.tags[q.id] || q.tags || [] })),
+    ...data.commonplace.map((c) => ({ id: c.id, kind: "commonplace", title: c.title, body: c.body, stream: c.stream, saved_on: c.date, removed: !!state.removed[c.id], tags: state.tags[c.id] || c.tags || [] })),
+  ];
+}
+function fromRows(rows){
+  const by = (k) => rows.filter((x) => x.kind === k).sort((a, b) => (a.saved_on < b.saved_on ? 1 : -1));
+  return {
+    buckets: data.buckets,
+    readings: by("reading").map((x) => ({ id: x.id, title: x.title, url: x.url, site: x.site, bucket: x.bucket, read: x.is_read, date: x.saved_on, note: x.note || "", removed: x.removed })),
+    quotes: by("quote").map((x) => ({ id: x.id, kind: "quote", text: x.body, note: x.note || "", url: x.url, site: x.site, date: x.saved_on, removed: x.removed, tags: x.tags || [], orig: x.orig_body || null })),
+    commonplace: by("commonplace").map((x) => ({ id: x.id, kind: "mine", title: x.title, body: x.body || "", stream: x.stream || "", date: x.saved_on, removed: x.removed, tags: x.tags || [], note: x.note || "" })),
+  };
+}
+async function loadCloud(){
+  let { data: rows, error } = await sb.from("items").select("*");
+  if (error) { authMsg = "Signed in, but couldn't load your list."; return; }
+  if (!rows.length) {
+    const blank = { title: null, body: null, note: null, url: null, site: null, bucket: null, stream: null, tags: [], is_read: false, removed: false, saved_on: null };
+    const up = await sb.from("items").insert(snapshotRows().map((r) => ({ ...blank, ...r }))).select("*");
+    if (up.error) { authMsg = "Signed in, but the first upload failed."; return; }
+    rows = up.data;
+  }
+  data = fromRows(rows);
+  state.read = {}; state.moved = {}; state.removed = {}; state.tags = {}; saveState();
+}
+function renderSignin(){
+  main.textContent = "";
+  const back = el("button", "back", "← Readings"); back.onclick = () => { view = null; authMsg = ""; render(); };
+  main.append(back, el("h1", "", "Sign in"), el("p", "sub", "So your list follows you to every device"));
+  const email = el("input", "field"), pass = el("input", "field"), btn = el("button", "go", "Sign in");
+  email.type = "email"; email.placeholder = "Email"; email.autocomplete = "username"; email.value = pendingEmail;
+  pass.type = "password"; pass.placeholder = "Password"; pass.autocomplete = "current-password";
+  const go = async () => {
+    pendingEmail = email.value.trim();
+    if (!pendingEmail || !pass.value) { authMsg = "Enter your email and password."; return render(); }
+    btn.disabled = true;
+    const { data: res, error } = await sb.auth.signInWithPassword({ email: pendingEmail, password: pass.value });
+    if (error) {
+      const m = (error.message || "").toLowerCase();
+      authMsg = m.includes("invalid login") ? "The email or password is wrong. Tap “Show password” to check what you typed."
+        : m.includes("fetch") || m.includes("network") || m.includes("load failed") ? "Couldn't reach the server. Check your internet connection."
+        : "Couldn't sign in: " + error.message;
+      return render();
+    }
+    user = res.user; pendingEmail = ""; authMsg = ""; await loadCloud(); view = null; render();
+  };
+  btn.onclick = go; pass.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  email.autocapitalize = "none"; email.spellcheck = false; pass.autocapitalize = "none"; pass.spellcheck = false;
+  const show = el("button", "linkish", "Show password");
+  show.onclick = () => { const on = pass.type === "password"; pass.type = on ? "text" : "password"; show.textContent = on ? "Hide password" : "Show password"; };
+  main.append(email, pass, show); if (authMsg) main.append(el("p", "src", authMsg));
+  const gap = el("div"); gap.style.height = "18px"; main.append(gap, btn);
+}
+function renderAddQuote(){
+  main.textContent = "";
+  const r = quoteFor;
+  const back = el("button", "back", "← " + bucketOf(r)); back.onclick = () => { view = null; authMsg = ""; render(); };
+  main.append(back, el("h1", "", "Add a quote"), el("p", "sub", "From: " + r.title));
+  const box = el("textarea", "field"); box.rows = 7; box.placeholder = "Paste or type the passage"; box.style.fontFamily = "var(--serif)"; box.style.lineHeight = "1.5";
+  const note = el("input", "field"); note.placeholder = "Your note (optional)";
+  const paste = el("button", "linkish", "Paste what I copied");
+  paste.onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t) box.value = t.trim(); } catch { authMsg = "Couldn't read the clipboard. Tap in the box and paste."; render(); } };
+  const save = el("button", "go", "Save quote");
+  save.onclick = async () => {
+    const text = box.value.replace(/\s+/g, " ").trim();
+    if (!text) { authMsg = "Paste a passage first."; return render(); }
+    if (!user) { authMsg = "Sign in first, so the quote is saved to your account."; return render(); }
+    save.disabled = true;
+    const row = { id: "q" + Date.now() + "-app", kind: "quote", body: text, note: note.value.trim() || null, url: r.url, site: r.site, saved_on: new Date().toISOString().slice(0, 10), tags: [] };
+    const { error } = await sb.from("items").insert(row);
+    if (error) { authMsg = "Couldn't save the quote. Check your connection."; return render(); }
+    data.quotes.unshift({ id: row.id, kind: "quote", text, note: row.note || "", url: r.url, site: r.site, date: row.saved_on, removed: false, tags: [] });
+    view = null; authMsg = ""; state.tab = "review"; filter = "all"; tagFilter = null; openCard = pool().findIndex((x) => x.id === row.id); lastDir = 0; render(); window.scrollTo(0, 0);
+  };
+  main.append(box, paste); const g1 = el("div"); g1.style.height = "14px"; main.append(g1, note);
+  if (authMsg) main.append(el("p", "src", authMsg));
+  const g2 = el("div"); g2.style.height = "14px"; main.append(g2, save);
+}
+function syncLine(){
+  if (!sb) return;
+  const p = el("p", "syncline");
+  if (user) { p.append("Synced to your account. "); const b = el("button", "", "Sign out"); b.onclick = async () => { await sb.auth.signOut(); location.reload(); }; p.append(b); }
+  else { const b = el("button", "", "Sign in to sync across devices"); b.onclick = () => { view = "signin"; authMsg = ""; render(); }; p.append(b); }
+  main.append(p);
+  if (authMsg && view !== "signin") main.append(el("p", "src", authMsg));
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const isRead = (r) => (r.id in state.read ? state.read[r.id] : r.read);
+const liveReadings = () => data.readings.filter((r) => !isRemoved(r));
+const bucketOf = (r) => state.moved[r.id] || r.bucket;
+const safeUrl = (u) => (/^https?:\/\//.test(u || "") ? u : "#");
+const niceDate = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month:"short", day:"numeric" });
+
+function renderReadings(){
+  main.textContent = "";
+  if (openBucket) return renderBucket();
+  const left = liveReadings().filter((r) => !isRead(r));
+  main.append(el("h1", "", "Readings"), el("p", "sub", new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + " · " + left.length + " to read"));
+  const next = left.find((r) => !r.untitled) || left[0];
+  if (next){
+    const a = el("a", "next-title", next.title); a.href = safeUrl(next.url); a.target = "_blank"; a.rel = "noopener";
+    const up = el("div", "upnext"), foot = el("p", "src split", next.site);
+    const done = el("button", "linkish", "Mark as read"); done.onclick = () => { setRead(next, true); render(); };
+    foot.append(done); up.append(el("p", "label", "Up next"), a, foot); main.append(up);
+  }
+  for (const b of data.buckets){
+    const items = liveReadings().filter((r) => bucketOf(r) === b);
+    if (!items.length) continue;
+    const done = items.filter(isRead).length;
+    const btn = el("button", "pl");
+    const row = el("div", "pl-row"); row.append(el("span", "", b), el("span", "", String(items.length - done)));
+    const bar = el("div", "bar"), fill = el("div"); fill.style.width = Math.round(100 * done / items.length) + "%"; bar.append(fill);
+    btn.append(row, bar);
+    btn.onclick = () => { openBucket = b; render(); window.scrollTo(0, 0); };
+    main.append(btn);
+  }
+  syncLine();
+  addSearch();
+}
+function renderBucket(){
+  const items = liveReadings().filter((r) => bucketOf(r) === openBucket).sort((a, b) => isRead(a) - isRead(b));
+  const back = el("button", "back", "← Readings"); back.onclick = () => { openBucket = null; render(); };
+  main.append(back, el("h1", "", openBucket), el("p", "sub", `${items.filter(isRead).length} of ${items.length} read`));
+  undoLine();
+  for (const r of items){
+    const row = el("div", "item" + (isRead(r) ? " done" : ""));
+    const tick = el("button", "tick" + (isRead(r) ? " on" : ""), isRead(r) ? "✓" : "");
+    tick.setAttribute("aria-label", isRead(r) ? "Mark as not read" : "Mark as read");
+    tick.onclick = () => { setRead(r, !isRead(r)); render(); };
+    const box = el("div"); const a = el("a", "", r.title); a.href = safeUrl(r.url); a.target = "_blank"; a.rel = "noopener";
+    const meta = el("p", "src", r.site + " · saved " + niceDate(r.date) + " · ");
+    const mv = el("select", "move"); mv.setAttribute("aria-label", "Move to another playlist");
+    mv.append(new Option("Move", ""));
+    for (const b of data.buckets) if (b !== openBucket) mv.append(new Option(b, b));
+    mv.onchange = () => { if (mv.value) { setBucket(r, mv.value); render(); } };
+    const del = el("button", "linkish", "Remove");
+    del.onclick = () => { setRemoved(r, true); lastRemoved = r.id; render(); };
+    const addq = el("button", "linkish", "Add quote");
+    addq.onclick = () => { view = "addquote"; quoteFor = r; authMsg = ""; render(); window.scrollTo(0, 0); };
+    meta.append(mv, " · ", addq, " · ", del); box.append(a, meta);
+    row.append(tick, box); main.append(row);
+  }
+}
+
+function addSearch(){
+  const anchor = main.querySelector(".sub"); if (!anchor) return;
+  const input = el("input", "search"); input.type = "search"; input.placeholder = "Search everything"; input.setAttribute("aria-label", "Search everything");
+  const results = el("div"); anchor.after(input, results);
+  const rest = [...main.children].slice([...main.children].indexOf(results) + 1);
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    rest.forEach((e) => (e.style.display = q ? "none" : ""));
+    results.textContent = ""; if (!q) return;
+    const hit = (...parts) => parts.join(" ").toLowerCase().includes(q);
+    const found = [
+      ...liveReadings().filter((r) => hit(r.title, r.site, r.note)).map((r) => ({ kind: "reading", r })),
+      ...basePoolAll().filter((c) => hit(c.text || "", c.title || "", c.body || "", c.note || "", c.site || "", tagsOf(c).join(" "))).map((c) => ({ kind: c.kind, c })),
+    ];
+    if (!found.length) { results.append(el("p", "empty", "Nothing matches that.")); return; }
+    for (const f of found.slice(0, 40)){
+      if (f.kind === "reading"){
+        const a = el("a", "rv"); a.href = safeUrl(f.r.url); a.target = "_blank"; a.rel = "noopener"; a.style.textDecoration = "none";
+        a.append(el("p", "rv-kind", "Article · " + bucketOf(f.r) + (isRead(f.r) ? " · read" : "")), el("p", "rv-text", f.r.title));
+        results.append(a);
+      } else {
+        const row = el("button", "rv" + (f.kind === "quote" ? " q" : ""));
+        row.append(el("p", "rv-kind", f.kind === "quote" ? "Quote · " + f.c.site : "Your commonplace · " + f.c.stream), el("p", "rv-text", f.kind === "quote" ? f.c.text : f.c.title));
+        row.onclick = () => { state.tab = "review"; filter = "all"; tagFilter = null; openCard = pool().findIndex((x) => x.id === f.c.id); lastDir = 0; expanded = false; saveState(); render(); window.scrollTo(0, 0); };
+        results.append(row);
+      }
+    }
+  });
+}
+function basePoolAll(){ return [...data.quotes, ...data.commonplace].filter((c) => !isRemoved(c)); }
+
+// ---- a quote as a picture you can send ----
+function cardCanvas(c){
+  const W = 1080, H = 1350, pad = 110, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), serif = '"New York", ui-serif, Georgia, "Times New Roman", serif';
+  const text = c.kind === "quote" ? c.text : c.title, foot = c.kind === "quote" ? c.site : "";
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H); g.fillStyle = "#111"; g.fillRect(pad, pad - 50, W - 2 * pad, 4); g.textBaseline = "top";
+  const wrap = (sz) => { g.font = `${sz}px ${serif}`; const out = []; let line = "";
+    for (const w of text.split(/\s+/)) { const t = line ? line + " " + w : w; if (g.measureText(t).width > W - 2 * pad && line) { out.push(line); line = w; } else line = t; }
+    if (line) out.push(line); return out; };
+  let size = 66, lines = [];
+  for (; size >= 24; size -= 2) { lines = wrap(size); if (lines.length * size * 1.42 <= H - 2 * pad - 250) break; }
+  g.fillStyle = "#111"; g.font = `170px ${serif}`; g.fillText("\u201C", pad - 8, pad - 30);
+  g.fillStyle = "#111"; g.font = `${size}px ${serif}`; let y = pad + 150;
+  for (const l of lines) { g.fillText(l, pad, y); y += size * 1.42; }
+  if (foot) { g.fillStyle = "#6b665c"; g.font = "30px -apple-system, Helvetica, sans-serif"; g.fillText(foot, pad, H - pad - 30); }
+  return cv;
+}
+async function shareCard(c){
+  const blob = await new Promise((r) => cardCanvas(c).toBlob(r, "image/png"));
+  const file = new File([blob], "quote.png", { type: "image/png" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch {} }
+  else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "quote.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+}
+function everything(){ return [...data.readings, ...data.quotes, ...data.commonplace]; }
+function undoLine(){
+  if (!lastRemoved) return;
+  const u = el("p", "undo", "Removed. "); const b = el("button", "", "Undo");
+  b.onclick = () => { const c = everything().find((x) => x.id === lastRemoved); if (c) setRemoved(c, false); lastRemoved = null; render(); };
+  u.append(b); main.append(u);
+}
+function basePool(){
+  return [...data.quotes, ...data.commonplace]
+    .filter((c) => !isRemoved(c) && (filter === "all" || c.kind === filter))
+    .sort((x, y) => (x.date < y.date ? 1 : -1));
+}
+function allTags(){ const set = new Set(); [...data.quotes, ...data.commonplace].filter((c) => !isRemoved(c)).forEach((c) => tagsOf(c).forEach((t) => set.add(t))); return [...set].sort(); }
+function pool(){ return basePool().filter((c) => !tagFilter || tagsOf(c).includes(tagFilter)); }
+function renderReview(){
+  main.textContent = "";
+  const cards = pool();
+  if (openCard != null && cards.length) return renderCard(cards);
+  openCard = null; editingNote = false; editingText = false;
+  const sub = el("p", "sub", `${cards.length} to look back on`);
+  main.append(el("h1", "", "Review"), sub);
+  const pills = el("div", "pills");
+  for (const [k, name] of [["all", "All"], ["quote", "Quotes"], ["mine", "Commonplace"]]){
+    const p = el("button", "pill" + (filter === k ? " on" : ""), name);
+    p.onclick = () => { filter = k; lastRemoved = null; render(); };
+    pills.append(p);
+  }
+  main.append(pills);
+  const tags = allTags();
+  if (tags.length){
+    const row = el("div", "pills tagrow");
+    for (const t of tags){
+      const b = el("button", "tag" + (tagFilter === t ? " on" : ""), "#" + t);
+      b.onclick = () => { tagFilter = tagFilter === t ? null : t; render(); };
+      row.append(b);
+    }
+    main.append(row);
+  }
+  undoLine();
+  if (!cards.length){ main.append(el("p", "empty", "Nothing here yet.")); return; }
+  const li = cards.findIndex((c) => c.id === state.lastCard);
+  if (li >= 0){
+    const c = cards[li], go = el("button", "resume");
+    go.append(el("p", "label", "Pick up where you stopped"), el("p", "rv-text", c.kind === "quote" ? c.text : c.title));
+    go.onclick = () => { openCard = li; lastDir = 0; addingTag = false; expanded = false; lastRemoved = null; render(); window.scrollTo(0, 0); };
+    main.append(go);
+  }
+  cards.forEach((c, i) => {
+    const row = el("button", "rv" + (c.kind === "quote" ? " q" : ""));
+    row.append(el("p", "rv-kind", (c.kind === "quote" ? "Quote · " + c.site : "Your commonplace · " + c.stream) + (tagsOf(c).length ? " · " + tagsOf(c).map((t) => "#" + t).join(" ") : "")));
+    row.append(el("p", "rv-text", c.kind === "quote" ? c.text : c.title));
+    row.onclick = () => { openCard = i; lastDir = 0; addingTag = false; expanded = false; lastRemoved = null; render(); window.scrollTo(0, 0); };
+    main.append(row);
+  });
+  addSearch();
+}
+function renderCard(cards){
+  openCard = Math.max(0, Math.min(openCard, cards.length - 1));
+  const c = cards[openCard];
+  if (state.lastCard !== c.id) { state.lastCard = c.id; saveState(); }
+  const step = (d) => { const n = openCard + d; if (n < 0 || n >= cards.length) return; openCard = n; lastDir = d; addingTag = false; editingNote = false; editingText = false; expanded = false; render(); window.scrollTo(0, 0); };
+  const back = el("button", "back", "← Review"); back.onclick = () => { openCard = null; render(); };
+  main.append(back, el("p", "sub", `${openCard + 1} of ${cards.length}`));
+  const card = el("div", "swipe"); card.style.setProperty("--from", lastDir * 28 + "px");
+  if (c.kind === "quote"){
+    card.append(el("p", "kind", "Quote"));
+    if (editingText){
+      const ta = el("textarea", "textedit"); ta.value = c.text; ta.rows = Math.min(16, Math.max(5, Math.ceil(c.text.length / 38)));
+      const row = el("div", "noteacts"), ok = el("button", "linkish", "Save"), no = el("button", "linkish", "Cancel");
+      ok.onclick = () => { setText(c, ta.value.replace(/\s+/g, " ").trim()); editingText = false; render(); };
+      no.onclick = () => { editingText = false; render(); };
+      row.append(ok, no); card.append(ta, row); setTimeout(() => ta.focus(), 0);
+    } else card.append(el("p", "card-text q" + (c.text.length > 380 ? " long" : ""), c.text));
+    
+    const s = el("p", "src"); const a = el("a", "", c.site); a.href = safeUrl(c.url); a.target = "_blank"; a.rel = "noopener"; a.style.color = "inherit";
+    s.append(a, " · saved " + niceDate(c.date)); s.style.marginTop = "16px"; card.append(s);
+  } else {
+    card.append(el("p", "kind", "Your commonplace"), el("p", "card-text", c.title));
+    if (expanded) card.append(el("p", "card-body", c.body));
+    else if (c.body){ const m = el("button", "more", "Read the full entry"); m.onclick = () => { expanded = true; render(); }; card.append(m); }
+    const s = el("p", "src", "Logged " + niceDate(c.date) + " · " + c.stream); s.style.marginTop = "16px"; card.append(s);
+  }
+  const nb = el("div", "mynote");
+  if (editingNote){
+    const ta = el("textarea", "noteedit"); ta.rows = 3; ta.value = noteOf(c); ta.placeholder = "Write a note";
+    const row = el("div", "noteacts"), ok = el("button", "linkish", "Save"), no = el("button", "linkish", "Cancel");
+    ok.onclick = () => { setNote(c, ta.value.trim()); editingNote = false; render(); };
+    no.onclick = () => { editingNote = false; render(); };
+    row.append(ok, no); nb.append(ta, row); setTimeout(() => ta.focus(), 0);
+  } else if (noteOf(c)){
+    const b = el("button", "notebox", noteOf(c)); b.setAttribute("aria-label", "Edit your note"); b.onclick = () => { editingNote = true; render(); }; nb.append(b);
+  } else {
+    const b = el("button", "notebox empty-note", "+ Add a note"); b.onclick = () => { editingNote = true; render(); }; nb.append(b);
+  }
+  card.append(nb);
+  const tg = el("div", "tags");
+  for (const t of tagsOf(c)){
+    const ch = el("button", "tag", "#" + t + "  ×"); ch.setAttribute("aria-label", "Remove tag " + t);
+    ch.onclick = () => { setTags(c, tagsOf(c).filter((x) => x !== t)); render(); };
+    tg.append(ch);
+  }
+  if (addingTag){
+    const inp = el("input", "taginput"); inp.placeholder = "New tag"; inp.setAttribute("list", "alltags"); inp.autocapitalize = "none";
+    const dl = el("datalist"); dl.id = "alltags"; allTags().filter((t) => !tagsOf(c).includes(t)).forEach((t) => { const o = el("option"); o.value = t; dl.append(o); });
+    let done = false;
+    const commit = () => { if (done) return; done = true; const t = inp.value.trim().toLowerCase().replace(/^#/, ""); if (t && !tagsOf(c).includes(t)) setTags(c, [...tagsOf(c), t]); addingTag = false; render(); };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") { done = true; addingTag = false; render(); } });
+    inp.addEventListener("blur", commit);
+    tg.append(inp, dl); setTimeout(() => inp.focus(), 0);
+  } else {
+    const add = el("button", "tag add", "+ Tag"); add.onclick = () => { addingTag = true; render(); }; tg.append(add);
+  }
+  card.append(tg);
+  let x0 = null, y0 = null;
+  card.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  card.addEventListener("touchend", (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  main.append(card);
+  const foot = el("div", "card-foot");
+  const rm = el("button", "quiet", "Remove");
+  rm.onclick = () => { setRemoved(c, true); lastRemoved = c.id; openCard = null; render(); };
+  const nav = el("div"); nav.style.display = "flex"; nav.style.gap = "8px";
+  const pv = el("button", "go", "←"); pv.setAttribute("aria-label", "Previous"); pv.disabled = openCard === 0; pv.onclick = () => step(-1);
+  const nx = el("button", "go", "→"); nx.setAttribute("aria-label", "Next"); nx.disabled = openCard === cards.length - 1; nx.onclick = () => step(1);
+  const sh = el("button", "quiet", "Share"); sh.onclick = () => shareCard(c);
+  const left = el("div"); left.style.display = "flex"; left.style.gap = "16px"; left.append(rm);
+  if (c.kind === "quote") { const ed = el("button", "quiet", "Edit"); ed.onclick = () => { editingText = true; editingNote = false; render(); window.scrollTo(0, 0); }; left.append(ed); }
+  left.append(sh);
+  nav.append(pv, nx); foot.append(left, nav); main.append(foot);
+}
+
+function render(){
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  if (view === "signin") return renderSignin();
+  if (view === "addquote" && quoteFor) return renderAddQuote();
+  state.tab === "review" ? renderReview() : renderReadings();
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; view = null; openBucket = null; openCard = null; lastRemoved = null; saveState(); render(); window.scrollTo(0, 0); });
+
+fetch("data.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then(async (d) => {
+  if (d) data = d;
+  if (sb) { try { const { data: s } = await sb.auth.getSession(); if (s && s.session) { user = s.session.user; await loadCloud(); } } catch {} }
+  render();
+}).catch(() => { main.append(el("p", "empty", "Couldn't load your list.")); });
+</script>
+</body>
+</html>
