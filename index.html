@@ -304,11 +304,16 @@ function renderCapture(){
   const note = el("input", "field"); note.placeholder = "Your note (optional)";
   // The share menu can only carry about 150 characters. The shortcut also copies the whole highlight, so offer to paste it.
   const cut = encodeURIComponent(incoming).length >= 140;
-  const full = el("button", "linkish", cut ? "This looks cut off. Paste the full highlight" : "Paste the full highlight");
-  if (cut) full.style.color = "var(--accent)";
+  const flag = cut || !found;
+  const full = el("button", "linkish", cut ? "This looks cut off. Paste everything I shared" : !found ? "No link arrived. Paste everything I shared" : "Paste everything I shared");
+  if (flag) full.style.color = "var(--accent)";
+  // The shortcut copies the complete share (headline, link, whole highlight). Re-read the screen from that.
   full.onclick = async () => {
-    try { const t = (await navigator.clipboard.readText() || "").replace(/\s+/g, " ").trim(); if (t) { quote.value = t; full.textContent = "Pasted the full highlight"; full.style.color = ""; } else full.textContent = "Nothing copied yet. Paste by hand in the box"; }
-    catch { full.textContent = "Couldn't read what you copied. Tap in the box and paste"; }
+    try {
+      const t = (await navigator.clipboard.readText() || "").trim();
+      if (t) { incoming = t; authMsg = ""; render(); }
+      else full.textContent = "Nothing copied yet. Paste by hand in the box";
+    } catch { full.textContent = "Couldn't read what you copied. Tap in the box and paste"; }
   };
   main.append(lab("Quote"), quote, full); const g0 = el("div"); g0.style.height = "12px"; main.append(g0, note);
   if (authMsg) main.append(el("p", "src", authMsg));
