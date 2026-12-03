@@ -301,7 +301,15 @@ function renderCapture(){
   const quote = el("textarea", "field"); quote.rows = 6; quote.placeholder = "Quote (leave empty to save only the article)"; quote.style.fontFamily = "var(--serif)";
   quote.value = found && !existing && looksLikeTitle ? "" : rest;
   const note = el("input", "field"); note.placeholder = "Your note (optional)";
-  main.append(lab("Quote"), quote, note);
+  // The share menu can only carry about 150 characters. The shortcut also copies the whole highlight, so offer to paste it.
+  const cut = encodeURIComponent(incoming).length >= 140;
+  const full = el("button", "linkish", cut ? "This looks cut off. Paste the full highlight" : "Paste the full highlight");
+  if (cut) full.style.color = "var(--accent)";
+  full.onclick = async () => {
+    try { const t = (await navigator.clipboard.readText() || "").replace(/\s+/g, " ").trim(); if (t) { quote.value = t; full.textContent = "Pasted the full highlight"; full.style.color = ""; } else full.textContent = "Nothing copied yet. Paste by hand in the box"; }
+    catch { full.textContent = "Couldn't read what you copied. Tap in the box and paste"; }
+  };
+  main.append(lab("Quote"), quote, full); const g0 = el("div"); g0.style.height = "12px"; main.append(g0, note);
   if (authMsg) main.append(el("p", "src", authMsg));
   const save = el("button", "go", "Save"); const gap = el("div"); gap.style.height = "14px"; main.append(gap, save);
   save.onclick = async () => {
