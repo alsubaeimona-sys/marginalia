@@ -133,6 +133,7 @@ nav button.on{border-color:var(--ink)}
 .noteacts{display:flex;gap:18px;margin-top:8px}
 .card-text,.rv-text,.notebox{overflow-wrap:anywhere}
 .textedit{display:block;width:100%;border:1px solid var(--ink);border-radius:0;background:none;padding:12px;font:17px/1.5 var(--serif);color:var(--ink);resize:vertical;outline:none}
+select.field{-webkit-appearance:none;appearance:none;background:none;font-size:16px;padding:10px 0}
 </style>
 </head>
 <body>
@@ -253,6 +254,68 @@ function renderAddQuote(){
   main.append(box, paste); const g1 = el("div"); g1.style.height = "14px"; main.append(g1, note);
   if (authMsg) main.append(el("p", "src", authMsg));
   const g2 = el("div"); g2.style.height = "14px"; main.append(g2, save);
+}
+// ---- arriving from the phone's share menu: the shortcut opens the app with "#add=<what was shared>" ----
+// The shared text rides after the # so it stays on the phone and is never sent to the web host.
+let incoming = null;
+(function readShare(){
+  const m = location.hash.match(/^#add=(.*)$/s);
+  if (!m) return;
+  try { incoming = decodeURIComponent(m[1].replace(/\+/g, " ")).trim(); } catch { incoming = m[1]; }
+  history.replaceState(null, "", location.pathname + location.search);
+})();
+const urlKey = (u) => (u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").replace("://www.", "://");
+function renderCapture(){
+  main.textContent = "";
+  const found = (incoming.match(/https?:\/\/\S+/) || [])[0] || "";
+  const rest = incoming.replace(found, "").replace(/\s+/g, " ").trim();
+  const existing = found ? data.readings.find((r) => urlKey(r.url) === urlKey(found)) : null;
+  const looksLikeTitle = rest && rest.length <= 140 && !/[.!?]["”]?$/.test(rest);
+  let host = ""; try { host = new URL(found).hostname.replace(/^www\./, ""); } catch {}
+  const cancel = el("button", "back", "← Cancel"); cancel.onclick = () => { incoming = null; view = null; authMsg = ""; render(); };
+  main.append(cancel, el("h1", "", "Save"), el("p", "sub", existing ? "Already on your list: adding a quote" : found ? host : "A quote"));
+  const lab = (t) => { const l = el("p", "label", t); l.style.margin = "14px 0 4px"; return l; };
+  let title = null, bucket = null, pick = null;
+  if (found && !existing){
+    title = el("input", "field"); title.placeholder = "Title"; title.value = looksLikeTitle ? rest : "";
+    bucket = el("select", "field"); data.buckets.forEach((b) => bucket.append(new Option(b, b))); bucket.value = "Essays and culture";
+    main.append(lab("Title"), title, lab("Playlist"), bucket);
+  } else if (existing){
+    main.append(lab("Article"), el("p", "rv-text", existing.title));
+  } else {
+    pick = el("select", "field"); pick.append(new Option("No article", ""));
+    liveReadings().slice(0, 60).forEach((r) => pick.append(new Option(r.title.slice(0, 60), r.id)));
+    main.append(lab("From which article?"), pick);
+  }
+  const quote = el("textarea", "field"); quote.rows = 6; quote.placeholder = "Quote (leave empty to save only the article)"; quote.style.fontFamily = "var(--serif)";
+  quote.value = found && !existing && looksLikeTitle ? "" : rest;
+  const note = el("input", "field"); note.placeholder = "Your note (optional)";
+  main.append(lab("Quote"), quote, note);
+  if (authMsg) main.append(el("p", "src", authMsg));
+  const save = el("button", "go", "Save"); const gap = el("div"); gap.style.height = "14px"; main.append(gap, save);
+  save.onclick = async () => {
+    const today = new Date().toISOString().slice(0, 10), q = quote.value.replace(/\s+/g, " ").trim();
+    const blank = { title: null, body: null, note: null, url: null, site: null, bucket: null, stream: null, tags: [], is_read: false, removed: false, saved_on: today };
+    let article = existing || (pick && data.readings.find((r) => r.id === pick.value)) || null;
+    const rows = [];
+    if (found && !existing){
+      const t = title.value.trim() || host || found;
+      const row = { ...blank, id: "r" + Date.now() + "-app", kind: "reading", title: t, url: found, site: host, bucket: bucket.value, note: q ? null : note.value.trim() || null };
+      rows.push(row); article = { id: row.id, title: t, url: found, site: host, bucket: row.bucket, read: false, date: today, note: row.note || "", removed: false };
+    }
+    if (!rows.length && !q) { authMsg = "There is nothing to save yet. Add a quote."; return render(); }
+    let qrow = null;
+    if (q) { qrow = { ...blank, id: "q" + Date.now() + "-app", kind: "quote", body: q, note: note.value.trim() || null, url: article ? article.url : null, site: article ? article.site : "" }; rows.push(qrow); }
+    save.disabled = true;
+    const { error } = await sb.from("items").insert(rows);
+    if (error) { authMsg = "Couldn't save. Check your connection."; return render(); }
+    if (found && !existing) data.readings.unshift(article);
+    if (qrow) data.quotes.unshift({ id: qrow.id, kind: "quote", text: q, note: qrow.note || "", url: qrow.url, site: qrow.site, date: today, removed: false, tags: [], orig: null });
+    incoming = null; view = null; authMsg = "";
+    if (qrow) { state.tab = "review"; filter = "all"; tagFilter = null; openCard = pool().findIndex((x) => x.id === qrow.id); lastDir = 0; }
+    else { state.tab = "readings"; openBucket = article.bucket; }
+    render(); window.scrollTo(0, 0);
+  };
 }
 function syncLine(){
   if (!sb) return;
@@ -510,7 +573,9 @@ function renderCard(cards){
 
 function render(){
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  if (incoming && sb && !user && view !== "signin") { view = "signin"; authMsg = "Sign in to save what you shared."; }
   if (view === "signin") return renderSignin();
+  if (incoming && user) return renderCapture();
   if (view === "addquote" && quoteFor) return renderAddQuote();
   state.tab === "review" ? renderReview() : renderReadings();
 }
