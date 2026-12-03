@@ -266,6 +266,16 @@ let incoming = null;
   history.replaceState(null, "", location.pathname + location.search);
 })();
 const urlKey = (u) => (u || "").replace(/[?#].*$/, "").replace(/\/+$/, "").replace("://www.", "://");
+// A readable guess from the link itself: ".../better-meetings-make-for-better-days/" -> "Better meetings make for better days"
+function slugTitle(u){
+  try {
+    const seg = decodeURIComponent(new URL(u).pathname.split("/").filter(Boolean).pop() || "").replace(/\.(html?|php|aspx?|pdf)$/i, "");
+    if (seg.length < 8 || !/[a-z]{3}/i.test(seg) || /^[0-9a-f-]{16,}$/i.test(seg) || !/[-_ ]/.test(seg)) return "";
+    const t = seg.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  } catch { return ""; }
+}
+const SITE_PLAYLIST = { "ft.com":"Money and markets", "review.firstround.com":"Running a startup", "stripe.com":"Running a startup", "bvp.com":"AI and robotics", "notboring.co":"AI and robotics", "understandingrobots.org":"AI and robotics", "newyorker.com":"Essays and culture", "asteriskmag.com":"Work and the office" };
 function renderCapture(){
   main.textContent = "";
   const found = (incoming.match(/https?:\/\/\S+/) || [])[0] || "";
@@ -278,8 +288,8 @@ function renderCapture(){
   const lab = (t) => { const l = el("p", "label", t); l.style.margin = "14px 0 4px"; return l; };
   let title = null, bucket = null, pick = null;
   if (found && !existing){
-    title = el("input", "field"); title.placeholder = "Title"; title.value = looksLikeTitle ? rest : "";
-    bucket = el("select", "field"); data.buckets.forEach((b) => bucket.append(new Option(b, b))); bucket.value = "Essays and culture";
+    title = el("input", "field"); title.placeholder = "Title (filled in for you later if left as is)"; title.value = looksLikeTitle ? rest : slugTitle(found); title.dataset.auto = looksLikeTitle ? "" : title.value;
+    bucket = el("select", "field"); data.buckets.forEach((b) => bucket.append(new Option(b, b))); bucket.value = SITE_PLAYLIST[host] || "Essays and culture";
     main.append(lab("Title"), title, lab("Playlist"), bucket);
   } else if (existing){
     main.append(lab("Article"), el("p", "rv-text", existing.title));
@@ -301,7 +311,8 @@ function renderCapture(){
     const rows = [];
     if (found && !existing){
       const t = title.value.trim() || host || found;
-      const row = { ...blank, id: "r" + Date.now() + "-app", kind: "reading", title: t, url: found, site: host, bucket: bucket.value, note: q ? null : note.value.trim() || null };
+      const guessed = !looksLikeTitle && title.value.trim() === (title.dataset.auto || "");
+      const row = { ...blank, id: "r" + Date.now() + "-app", kind: "reading", title: t, url: found, site: host, bucket: bucket.value, note: q ? null : note.value.trim() || null, needs_title: guessed };
       rows.push(row); article = { id: row.id, title: t, url: found, site: host, bucket: row.bucket, read: false, date: today, note: row.note || "", removed: false };
     }
     if (!rows.length && !q) { authMsg = "There is nothing to save yet. Add a quote."; return render(); }
