@@ -134,6 +134,7 @@ nav button.on{border-color:var(--ink)}
 .card-text,.rv-text,.notebox{overflow-wrap:anywhere}
 .textedit{display:block;width:100%;border:1px solid var(--ink);border-radius:0;background:none;padding:12px;font:17px/1.5 var(--serif);color:var(--ink);resize:vertical;outline:none}
 select.field{-webkit-appearance:none;appearance:none;background:none;font-size:16px;padding:10px 0}
+.card-body{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -376,9 +377,11 @@ function renderBucket(){
     mv.onchange = () => { if (mv.value) { setBucket(r, mv.value); render(); } };
     const del = el("button", "linkish", "Remove");
     del.onclick = () => { setRemoved(r, true); lastRemoved = r.id; render(); };
+    const ren = el("button", "linkish", "Rename");
+    ren.onclick = () => { const t = (prompt("Title", r.title) || "").trim(); if (t && t !== r.title) { if (user) { r.title = t; delete r.untitled; push(r.id, { title: t }); } render(); } };
     const addq = el("button", "linkish", "Add quote");
     addq.onclick = () => { view = "addquote"; quoteFor = r; authMsg = ""; render(); window.scrollTo(0, 0); };
-    meta.append(mv, " · ", addq, " · ", del); box.append(a, meta);
+    meta.append(mv, " · ", ren, " · ", addq, " · ", del); box.append(a, meta);
     row.append(tick, box); main.append(row);
   }
 }
@@ -514,8 +517,21 @@ function renderCard(cards){
     const s = el("p", "src"); const a = el("a", "", c.site); a.href = safeUrl(c.url); a.target = "_blank"; a.rel = "noopener"; a.style.color = "inherit";
     s.append(a, " · saved " + niceDate(c.date)); s.style.marginTop = "16px"; card.append(s);
   } else {
-    card.append(el("p", "kind", "Your commonplace"), el("p", "card-text", c.title));
-    if (expanded) card.append(el("p", "card-body", c.body));
+    card.append(el("p", "kind", "Your commonplace"));
+    if (editingText){
+      const ti = el("textarea", "textedit"); ti.rows = 2; ti.value = c.title; ti.style.fontWeight = "600";
+      const bo = el("textarea", "textedit"); bo.value = c.body || ""; bo.rows = Math.min(18, Math.max(6, Math.ceil((c.body || "").length / 40))); bo.style.marginTop = "10px"; bo.style.fontSize = "16px"; bo.placeholder = "The full entry";
+      const row = el("div", "noteacts"), ok = el("button", "linkish", "Save"), no = el("button", "linkish", "Cancel");
+      ok.onclick = () => {
+        const t = ti.value.replace(/\s+/g, " ").trim(), b = bo.value.trim();
+        if (t && user && (t !== c.title || b !== (c.body || ""))) { c.title = t; c.body = b; push(c.id, { title: t, body: b || null }); }
+        editingText = false; render();
+      };
+      no.onclick = () => { editingText = false; render(); };
+      row.append(ok, no); card.append(ti, bo, row);
+    } else card.append(el("p", "card-text", c.title));
+    if (editingText) { /* editor shown above */ }
+    else if (expanded) card.append(el("p", "card-body", c.body));
     else if (c.body){ const m = el("button", "more", "Read the full entry"); m.onclick = () => { expanded = true; render(); }; card.append(m); }
     const s = el("p", "src", "Logged " + niceDate(c.date) + " · " + c.stream); s.style.marginTop = "16px"; card.append(s);
   }
@@ -566,7 +582,7 @@ function renderCard(cards){
   const nx = el("button", "go", "→"); nx.setAttribute("aria-label", "Next"); nx.disabled = openCard === cards.length - 1; nx.onclick = () => step(1);
   const sh = el("button", "quiet", "Share"); sh.onclick = () => shareCard(c);
   const left = el("div"); left.style.display = "flex"; left.style.gap = "16px"; left.append(rm);
-  if (c.kind === "quote") { const ed = el("button", "quiet", "Edit"); ed.onclick = () => { editingText = true; editingNote = false; render(); window.scrollTo(0, 0); }; left.append(ed); }
+  const ed = el("button", "quiet", "Edit"); ed.onclick = () => { editingText = true; editingNote = false; render(); window.scrollTo(0, 0); }; left.append(ed);
   left.append(sh);
   nav.append(pv, nx); foot.append(left, nav); main.append(foot);
 }
