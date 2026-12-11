@@ -135,11 +135,17 @@ nav button.on{border-color:var(--ink)}
 .textedit{display:block;width:100%;border:1px solid var(--ink);border-radius:0;background:none;padding:12px;font:17px/1.5 var(--serif);color:var(--ink);resize:vertical;outline:none}
 select.field{-webkit-appearance:none;appearance:none;background:none;font-size:16px;padding:10px 0}
 .card-body{white-space:pre-wrap}
+nav{gap:30px}
+.stamp{color:var(--accent)}
+.acts{margin-top:8px;line-height:1.9}
+.mag-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding:13px 0}
+.mag-row a{font:600 17px/1.3 var(--serif);color:var(--ink);text-decoration:none}
+.mag-row .linkish{white-space:nowrap}
 </style>
 </head>
 <body>
 <div id="app"><main id="main"></main>
-<nav><button data-tab="readings">Readings</button><button data-tab="review">Review</button></nav></div>
+<nav><button data-tab="readings">Readings</button><button data-tab="review">Review</button><button data-tab="magazine">Magazine</button></nav></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -186,7 +192,7 @@ function fromRows(rows){
   const by = (k) => rows.filter((x) => x.kind === k).sort((a, b) => (a.saved_on < b.saved_on ? 1 : -1));
   return {
     buckets: data.buckets,
-    readings: by("reading").map((x) => ({ id: x.id, title: x.title, url: x.url, site: x.site, bucket: x.bucket, read: x.is_read, date: x.saved_on, note: x.note || "", removed: x.removed })),
+    readings: by("reading").map((x) => ({ id: x.id, title: x.title, url: x.url, site: x.site, bucket: x.bucket, read: x.is_read, date: x.saved_on, note: x.note || "", removed: x.removed, mag: !!x.mag_next, issue: x.mag_issue || null })),
     quotes: by("quote").map((x) => ({ id: x.id, kind: "quote", text: x.body, note: x.note || "", url: x.url, site: x.site, date: x.saved_on, removed: x.removed, tags: x.tags || [], orig: x.orig_body || null })),
     commonplace: by("commonplace").map((x) => ({ id: x.id, kind: "mine", title: x.title, body: x.body || "", stream: x.stream || "", date: x.saved_on, removed: x.removed, tags: x.tags || [], note: x.note || "" })),
   };
@@ -396,17 +402,26 @@ function renderBucket(){
     tick.onclick = () => { setRead(r, !isRead(r)); render(); };
     const box = el("div"); const a = el("a", "", r.title); a.href = safeUrl(r.url); a.target = "_blank"; a.rel = "noopener";
     const meta = el("p", "src", r.site + " · saved " + niceDate(r.date) + " · ");
-    const mv = el("select", "move"); mv.setAttribute("aria-label", "Move to another playlist");
-    mv.append(new Option("Move", ""));
-    for (const b of data.buckets) if (b !== openBucket) mv.append(new Option(b, b));
-    mv.onchange = () => { if (mv.value) { setBucket(r, mv.value); render(); } };
-    const del = el("button", "linkish", "Remove");
-    del.onclick = () => { setRemoved(r, true); lastRemoved = r.id; render(); };
-    const ren = el("button", "linkish", "Rename");
-    ren.onclick = () => { const t = (prompt("Title", r.title) || "").trim(); if (t && t !== r.title) { if (user) { r.title = t; delete r.untitled; push(r.id, { title: t }); } render(); } };
-    const addq = el("button", "linkish", "Add quote");
-    addq.onclick = () => { view = "addquote"; quoteFor = r; authMsg = ""; render(); window.scrollTo(0, 0); };
-    meta.append(mv, " · ", ren, " · ", addq, " · ", del); box.append(a, meta);
+    const stamp = magStamp(r); if (stamp) { const m = el("span", "stamp", stamp); meta.append(m, " · "); }
+    const more = el("button", "linkish", openActions === r.id ? "Less" : "More");
+    more.onclick = () => { openActions = openActions === r.id ? null : r.id; render(); };
+    meta.append(more); box.append(a, meta);
+    if (openActions === r.id){
+      const acts = el("p", "src acts");
+      const mg = el("button", "linkish", r.mag ? "Take out of next magazine" : "Add to next magazine");
+      mg.onclick = () => { setMag(r, !r.mag); render(); };
+      const mv = el("select", "move"); mv.setAttribute("aria-label", "Move to another playlist");
+      mv.append(new Option("Move", ""));
+      for (const b of data.buckets) if (b !== openBucket) mv.append(new Option(b, b));
+      mv.onchange = () => { if (mv.value) { setBucket(r, mv.value); openActions = null; render(); } };
+      const ren = el("button", "linkish", "Rename");
+      ren.onclick = () => { const t = (prompt("Title", r.title) || "").trim(); if (t && t !== r.title) { if (user) { r.title = t; delete r.untitled; push(r.id, { title: t }); } render(); } };
+      const addq = el("button", "linkish", "Add quote");
+      addq.onclick = () => { view = "addquote"; quoteFor = r; authMsg = ""; render(); window.scrollTo(0, 0); };
+      const del = el("button", "linkish", "Remove");
+      del.onclick = () => { setRemoved(r, true); lastRemoved = r.id; openActions = null; render(); };
+      acts.append(mg, " · ", mv, " · ", ren, " · ", addq, " · ", del); box.append(acts);
+    }
     row.append(tick, box); main.append(row);
   }
 }
@@ -612,15 +627,65 @@ function renderCard(cards){
   nav.append(pv, nx); foot.append(left, nav); main.append(foot);
 }
 
+// ---- Magazine: plan the next issue here; the PDF itself is built by the Chrome add-on on the laptop ----
+let openActions = null, addon = false, magShowOld = false, openIssue = null;
+const magStamp = (r) => (r.mag ? "In next magazine" : r.issue ? "In magazine of " + niceDate(r.issue) : "");
+function setMag(r, v){ if (!user) return; r.mag = v; push(r.id, { mag_next: v }); }
+// The add-on says hello to this page, so the page knows whether it can offer "Build the PDF".
+window.addEventListener("message", (e) => {
+  if (e.source !== window || !e.data || e.data.source !== "marginalia-addon") return;
+  if (!addon) { addon = true; if (state.tab === "magazine") render(); }
+});
+const pingAddon = () => window.postMessage({ source: "marginalia-app", type: "ping" }, location.origin);
+pingAddon(); setTimeout(pingAddon, 1500);
+function renderMagazine(){
+  main.textContent = "";
+  const live = liveReadings(), next = live.filter((r) => r.mag);
+  main.append(el("h1", "", "Magazine"), el("p", "sub", next.length ? `${next.length} picked for the next issue` : "Nothing picked yet"));
+  if (!user) { main.append(el("p", "empty", "Sign in on the Readings tab to plan a magazine.")); return; }
+  const lab = (t) => { const l = el("p", "label", t); l.style.margin = "22px 0 2px"; return l; };
+  const line = (r, action, fn, small) => {
+    const row = el("div", "mag-row"), box = el("div");
+    const a = el("a", "", r.title); a.href = safeUrl(r.url); a.target = "_blank"; a.rel = "noopener";
+    box.append(a, el("p", "src", small));
+    const b = el("button", "linkish", action); b.onclick = () => { fn(); render(); };
+    row.append(box, b); main.append(row);
+  };
+  if (next.length){
+    if (addon) { const b = el("button", "go", "Build the PDF"); b.onclick = () => window.postMessage({ source: "marginalia-app", type: "open-magazine" }, location.origin); main.append(b); }
+    else main.append(el("p", "src", "To make the PDF, open this page in Chrome on your laptop. A “Build the PDF” button will be here."));
+  }
+  main.append(lab("Next issue"));
+  if (!next.length) main.append(el("p", "src", "Tap “Add” on any article below."));
+  for (const r of next) line(r, "Take out", () => setMag(r, false), r.site + " · " + bucketOf(r));
+
+  const unread = live.filter((r) => !r.mag && !isRead(r)), old = unread.filter((r) => r.issue).length;
+  main.append(lab("Pick from your list"));
+  if (old){ const t = el("button", "linkish", magShowOld ? "Hide the ones already in a magazine" : `Show ${old} already in a magazine`); t.onclick = () => { magShowOld = !magShowOld; render(); }; const p = el("p", "src"); p.append(t); main.append(p); }
+  const pick = unread.filter((r) => magShowOld || !r.issue);
+  if (!pick.length) main.append(el("p", "src", "Nothing new to pick. Everything unread has already been in a magazine."));
+  for (const r of pick.slice(0, 100)) line(r, "Add", () => setMag(r, true), r.issue ? "In magazine of " + niceDate(r.issue) : r.site + " · " + bucketOf(r));
+
+  const issues = {}; data.readings.filter((r) => r.issue).forEach((r) => (issues[r.issue] ||= []).push(r));
+  const dates = Object.keys(issues).sort().reverse();
+  if (dates.length) main.append(lab("Past issues"));
+  for (const d of dates){
+    const head = el("button", "pl"), rowEl = el("div", "pl-row");
+    rowEl.append(el("span", "", "Issue of " + niceDate(d)), el("span", "", issues[d].length + (issues[d].length === 1 ? " article" : " articles")));
+    head.append(rowEl); head.onclick = () => { openIssue = openIssue === d ? null : d; render(); }; main.append(head);
+    if (openIssue === d) for (const r of issues[d]) line(r, "Add again", () => setMag(r, true), r.site + (isRead(r) ? " · read" : " · not read yet"));
+  }
+}
+
 function render(){
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
   if (incoming && sb && !user && view !== "signin") { view = "signin"; authMsg = "Sign in to save what you shared."; }
   if (view === "signin") return renderSignin();
   if (incoming && user) return renderCapture();
   if (view === "addquote" && quoteFor) return renderAddQuote();
-  state.tab === "review" ? renderReview() : renderReadings();
+  state.tab === "review" ? renderReview() : state.tab === "magazine" ? renderMagazine() : renderReadings();
 }
-document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; view = null; openBucket = null; openCard = null; lastRemoved = null; saveState(); render(); window.scrollTo(0, 0); });
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; view = null; openBucket = null; openCard = null; openActions = null; lastRemoved = null; saveState(); render(); window.scrollTo(0, 0); });
 
 fetch("data.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then(async (d) => {
   if (d) data = d;
