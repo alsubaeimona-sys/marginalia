@@ -141,6 +141,9 @@ nav{gap:30px}
 .mag-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding:13px 0}
 .mag-row a{font:600 17px/1.3 var(--serif);color:var(--ink);text-decoration:none}
 .mag-row .linkish{white-space:nowrap}
+.maghelp{border:1px solid var(--ink);padding:12px 14px;margin:4px 0 6px}
+.maghelp .label{color:var(--accent);margin:0 0 6px}
+.maghelp ol{margin:6px 0 8px;padding-left:20px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -637,7 +640,7 @@ window.addEventListener("message", (e) => {
   if (!addon) { addon = true; if (state.tab === "magazine") render(); }
 });
 const pingAddon = () => window.postMessage({ source: "marginalia-app", type: "ping" }, location.origin);
-pingAddon(); setTimeout(pingAddon, 1500);
+pingAddon(); [800, 2000, 4000, 8000].forEach((ms) => setTimeout(pingAddon, ms));
 function renderMagazine(){
   main.textContent = "";
   const live = liveReadings(), next = live.filter((r) => r.mag);
@@ -653,7 +656,15 @@ function renderMagazine(){
   };
   if (next.length){
     if (addon) { const b = el("button", "go", "Build the PDF"); b.onclick = () => window.postMessage({ source: "marginalia-app", type: "open-magazine" }, location.origin); main.append(b); }
-    else main.append(el("p", "src", "To make the PDF, open this page in Chrome on your laptop. A “Build the PDF” button will be here."));
+    else if (/iPhone|iPad|Android/i.test(navigator.userAgent)) main.append(el("p", "src", "The PDF is made on your laptop. Open this tab in Chrome there and a “Build the PDF” button appears."));
+    else {
+      const help = el("div", "maghelp");
+      help.append(el("p", "label", "No “Build the PDF” button yet"), el("p", "src", "This page can't see the Marginalia add-on. Check these, in order:"));
+      const ol = el("ol", "src");
+      ["Are you in Chrome? The add-on only lives there, not in Safari or inside Claude.", "Reload the add-on: open chrome://extensions and click the round arrow on Marginalia.", "Then refresh this page."].forEach((t) => ol.append(el("li", "", t)));
+      help.append(ol, el("p", "src", "Or skip the button: click the Marginalia icon in Chrome's toolbar, open “⚙ Marginalia app”, and click “Make a magazine”. Your picks are already ticked there."));
+      main.append(help);
+    }
   }
   main.append(lab("Next issue"));
   if (!next.length) main.append(el("p", "src", "Tap “Add” on any article below."));
