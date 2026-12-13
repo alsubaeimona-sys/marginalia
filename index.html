@@ -144,12 +144,28 @@ nav{gap:30px}
 .maghelp{border:1px solid var(--ink);padding:12px 14px;margin:4px 0 6px}
 .maghelp .label{color:var(--accent);margin:0 0 6px}
 .maghelp ol{margin:6px 0 8px;padding-left:20px;line-height:1.6}
+#magout{display:none}
+@media screen{#magout.on{display:block;margin-top:30px;border-top:3px double var(--ink)}}
+.magbar{margin:0 0 4px}
+.magbtns{display:flex;gap:10px;flex-wrap:wrap}
+.go.solid{background:var(--ink);color:#fff}
+.go:disabled{opacity:.3;cursor:default}
+#magstatus{min-height:18px;margin-top:10px}
+.mag-row.pick{justify-content:flex-start;cursor:pointer;align-items:flex-start}
+.mag-row.pick input{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:#111}
+.mag-t{font:600 17px/1.3 var(--serif);display:block}
+.mag-st{font-size:12px;color:var(--soft);display:block;margin-top:3px}
+.mag-st.bad{color:var(--accent)}
+@media print{html,body{background:#fff}#app{max-width:none;padding:0;min-height:0;display:block}main,nav{display:none !important}#magout{display:block !important;margin:0;border:0}}
 </style>
 </head>
 <body>
-<div id="app"><main id="main"></main>
+<div id="app"><main id="main"></main><div id="magout"></div>
 <nav><button data-tab="readings">Readings</button><button data-tab="review">Review</button><button data-tab="magazine">Magazine</button></nav></div>
+<link rel="stylesheet" href="magazine.css">
 <script src="config.js"></script>
+<script src="extract.js"></script>
+<script src="magazine-build.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ---- storage seam: today this browser only; Supabase replaces these two functions later ----
@@ -268,6 +284,7 @@ function renderAddQuote(){
 // ---- arriving from the phone's share menu: the shortcut opens the app with "#add=<what was shared>" ----
 // The shared text rides after the # so it stays on the phone and is never sent to the web host.
 let incoming = null;
+if (location.hash === "#magazine") { state.tab = "magazine"; history.replaceState(null, "", location.pathname + location.search); }
 (function readShare(){
   const m = location.hash.match(/^#add=(.*)$/s);
   if (!m) return;
@@ -630,52 +647,147 @@ function renderCard(cards){
   nav.append(pv, nx); foot.append(left, nav); main.append(foot);
 }
 
-// ---- Magazine: plan the next issue here; the PDF itself is built by the Chrome add-on on the laptop ----
-let openActions = null, addon = false, magShowOld = false, openIssue = null;
+// ---- Magazine: everything happens in this one tab. Tick articles, press Build, press Save. ----
+// On the laptop, the Marginalia add-on works silently in the background: it fetches each article with
+// your sign-ins and hands the page back here. On the phone you can tick articles, but not build.
+let openActions = null, addon = false, addonV = 0, magShowOld = false, openIssue = null;
+let magBusy = false, magBuilt = [], magNote = "", magHelp = false, magUndo = null;
+const magStatus = {}, magFiles = []; // per-article build results; PDFs added from this computer
+const onPhone = /iPhone|iPad|Android/i.test(navigator.userAgent);
 const magStamp = (r) => (r.mag ? "In next magazine" : r.issue ? "In magazine of " + niceDate(r.issue) : "");
 function setMag(r, v){ if (!user) return; r.mag = v; push(r.id, { mag_next: v }); }
-// The add-on says hello to this page, so the page knows whether it can offer "Build the PDF".
+
+// talking to the add-on (it greets this page, and answers requests to fetch an article)
+const asks = new Map(); let askSeq = 0;
 window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data || e.data.source !== "marginalia-addon") return;
-  if (!addon) { addon = true; if (state.tab === "magazine") render(); }
+  if (e.data.type === "reply") { const done = asks.get(e.data.id); if (done) { asks.delete(e.data.id); done(e.data); } return; }
+  const was = addon && addonV; addon = true; addonV = e.data.v || 1;
+  if (!was && state.tab === "magazine") { magHelp = false; render(); }
 });
 const pingAddon = () => window.postMessage({ source: "marginalia-app", type: "ping" }, location.origin);
 pingAddon(); [800, 2000, 4000, 8000].forEach((ms) => setTimeout(pingAddon, ms));
+function askAddon(payload, ms){
+  return new Promise((resolve) => {
+    const id = ++askSeq, timer = setTimeout(() => { asks.delete(id); resolve({ ok: false, error: "timeout" }); }, ms || 70000);
+    asks.set(id, (res) => { clearTimeout(timer); resolve(res); });
+    window.postMessage({ source: "marginalia-app", type: "fetch", id, ...payload }, location.origin);
+  });
+}
+const b64ToBytes = (b64) => { const bin = atob(b64), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
+async function pdfReader(){ if (!window.pdfToArticle) await import("./pdf-text.mjs"); return window.pdfToArticle; }
+const magSay = (t) => { magNote = t; const e = document.getElementById("magstatus"); if (e) e.textContent = t; };
+const magMark = (id, t, bad) => { magStatus[id] = { t, bad: !!bad }; const e = document.getElementById("ms-" + id); if (e) { e.textContent = t; e.classList.toggle("bad", !!bad); } };
+
+async function buildIssue(){
+  if (!addon || addonV < 2) { magHelp = true; render(); return; }
+  const chosen = liveReadings().filter((r) => r.mag), files = magFiles.filter((f) => f.on), done = [], out = document.getElementById("magout");
+  magBusy = true; magBuilt = []; magUndo = null; magHelp = false; out.textContent = ""; Object.keys(magStatus).forEach((k) => delete magStatus[k]); render();
+  let i = 0;
+  for (const r of chosen){
+    i++; magSay(`Reading ${i} of ${chosen.length + files.length}…`); magMark(r.id, "reading…");
+    let art = null;
+    const ssrn = r.url.match(/papers\.ssrn\.com\/.*?(?:abstract(?:_id)?=)(\d+)/i);
+    if (/\.pdf(\?|$)/i.test(r.url) || ssrn){
+      const res = await askAddon({ url: ssrn ? `https://papers.ssrn.com/sol3/Delivery.cfm?abstractid=${ssrn[1]}` : r.url, mode: "pdf" });
+      if (res.ok) { try { art = await (await pdfReader())(b64ToBytes(res.b64), r.url, r.title, { pictures: true }); } catch { art = { ok: false }; } } else art = { ok: false, reason: "fetch" };
+      if (!art.ok) { magMark(r.id, art.reason === "scan" ? "A scan: copy the PDF file to your tablet as it is" : art.reason === "long" ? `${art.pages} pages: copy the PDF file to your tablet as it is` : "This site won't hand over the PDF. Download it, then use “Add a PDF from my computer” below", true); continue; }
+    } else {
+      const res = await askAddon({ url: r.url, mode: "html" });
+      if (res.ok) { try { art = extractArticle(res.html, r.url, { pictures: true }); } catch {} }
+      if (!art || !art.ok) { magMark(r.id, "opening the page…"); const again = await askAddon({ url: r.url, mode: "tab" }, 90000); if (again.ok) { try { art = extractArticle(again.html, r.url, { pictures: true }); } catch {} } }
+      if (!art || !art.ok) { magMark(r.id, "Couldn't read this one", true); continue; }
+      if (!art.title || art.title.length < 4 || (r.title && r.title.length > 6 && r.title !== r.site)) art.title = r.title || art.title;
+    }
+    art.playlist = bucketOf(r); art.rowId = r.id; done.push(art);
+    magMark(r.id, `${art.minutes} min ✓` + (art.figures ? ` · ${art.figures} charts or tables` : ""));
+  }
+  for (const f of files){
+    i++; magSay(`Reading ${i} of ${chosen.length + files.length}…`); magMark(f.id, "reading…");
+    let art = null;
+    try { art = await (await pdfReader())(f.bytes.slice(), "file:///" + f.name, f.name || "PDF", { pictures: true }); } catch { art = { ok: false }; }
+    if (!art.ok) { magMark(f.id, art.reason === "scan" ? "A scan: copy the file to your tablet as it is" : art.reason === "long" ? `${art.pages} pages: copy the file to your tablet as it is` : "Couldn't read this PDF", true); continue; }
+    art.site = "PDF"; art.url = f.name + ".pdf"; art.playlist = "From your computer"; done.push(art);
+    magMark(f.id, `${art.minutes} min ✓` + (art.figures ? ` · ${art.figures} charts or tables` : ""));
+  }
+  if (!done.length) { magBusy = false; magNote = "None of those could be read."; render(); return; }
+  out.innerHTML = buildMagazine(done);
+  magSay("Loading pictures…");
+  await Promise.race([Promise.all([...out.querySelectorAll("img")].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })))), new Promise((r) => setTimeout(r, 20000))]);
+  out.querySelectorAll("img").forEach((im) => { if (!im.naturalWidth) (im.closest("figure") || im).remove(); });
+  magSay("Laying out pages…"); await new Promise((r) => setTimeout(r, 30));
+  const pages = layoutPages(out.querySelector(".mag"));
+  magBuilt = done.map((a) => a.rowId).filter(Boolean); magBusy = false;
+  const skipped = chosen.length + files.length - done.length;
+  magNote = `Ready: ${done.length} article${done.length === 1 ? "" : "s"}, ${pages} pages${skipped ? ", " + skipped + " left out" : ""}. Now press Save as PDF.`;
+  render();
+}
+function saveIssue(){
+  const old = document.title; document.title = "Marginalia " + new Date().toLocaleDateString("en-CA");
+  window.print(); document.title = old;
+  if (!magBuilt.length) return;
+  const today = new Date().toLocaleDateString("en-CA"), ids = magBuilt.slice();
+  data.readings.forEach((r) => { if (ids.includes(r.id)) { r.issue = today; r.mag = false; push(r.id, { mag_issue: today, mag_next: false }); } });
+  magBuilt = []; magUndo = ids; magNote = `${ids.length} article${ids.length === 1 ? "" : "s"} stamped as in today's magazine.`; render();
+}
+function undoIssue(){
+  data.readings.forEach((r) => { if (magUndo.includes(r.id)) { r.issue = null; r.mag = true; push(r.id, { mag_issue: null, mag_next: true }); } });
+  magBuilt = magUndo; magUndo = null; magNote = "Put back as picked for the next issue."; render();
+}
+
 function renderMagazine(){
   main.textContent = "";
-  const live = liveReadings(), next = live.filter((r) => r.mag);
-  main.append(el("h1", "", "Magazine"), el("p", "sub", next.length ? `${next.length} picked for the next issue` : "Nothing picked yet"));
+  const live = liveReadings(), next = live.filter((r) => r.mag), n = next.length + magFiles.filter((f) => f.on).length;
+  main.append(el("h1", "", "Magazine"), el("p", "sub", n ? `${n} picked for the next issue` : "Tick articles to start an issue"));
   if (!user) { main.append(el("p", "empty", "Sign in on the Readings tab to plan a magazine.")); return; }
-  const lab = (t) => { const l = el("p", "label", t); l.style.margin = "22px 0 2px"; return l; };
-  const line = (r, action, fn, small) => {
-    const row = el("div", "mag-row"), box = el("div");
-    const a = el("a", "", r.title); a.href = safeUrl(r.url); a.target = "_blank"; a.rel = "noopener";
-    box.append(a, el("p", "src", small));
-    const b = el("button", "linkish", action); b.onclick = () => { fn(); render(); };
-    row.append(box, b); main.append(row);
-  };
-  if (next.length){
-    if (addon) { const b = el("button", "go", "Build the PDF"); b.onclick = () => window.postMessage({ source: "marginalia-app", type: "open-magazine" }, location.origin); main.append(b); }
-    else if (/iPhone|iPad|Android/i.test(navigator.userAgent)) main.append(el("p", "src", "The PDF is made on your laptop. Open this tab in Chrome there and a “Build the PDF” button appears."));
-    else {
-      const help = el("div", "maghelp");
-      help.append(el("p", "label", "No “Build the PDF” button yet"), el("p", "src", "This page can't see the Marginalia add-on. Check these, in order:"));
-      const ol = el("ol", "src");
-      ["Are you in Chrome? The add-on only lives there, not in Safari or inside Claude.", "Reload the add-on: open chrome://extensions and click the round arrow on Marginalia.", "Then refresh this page."].forEach((t) => ol.append(el("li", "", t)));
-      help.append(ol, el("p", "src", "Or skip the button: click the Marginalia icon in Chrome's toolbar, open “⚙ Marginalia app”, and click “Make a magazine”. Your picks are already ticked there."));
-      main.append(help);
-    }
-  }
-  main.append(lab("Next issue"));
-  if (!next.length) main.append(el("p", "src", "Tap “Add” on any article below."));
-  for (const r of next) line(r, "Take out", () => setMag(r, false), r.site + " · " + bucketOf(r));
+  const lab = (t) => { const l = el("p", "label", t); l.style.margin = "24px 0 2px"; return l; };
 
-  const unread = live.filter((r) => !r.mag && !isRead(r)), old = unread.filter((r) => r.issue).length;
-  main.append(lab("Pick from your list"));
-  if (old){ const t = el("button", "linkish", magShowOld ? "Hide the ones already in a magazine" : `Show ${old} already in a magazine`); t.onclick = () => { magShowOld = !magShowOld; render(); }; const p = el("p", "src"); p.append(t); main.append(p); }
-  const pick = unread.filter((r) => magShowOld || !r.issue);
-  if (!pick.length) main.append(el("p", "src", "Nothing new to pick. Everything unread has already been in a magazine."));
-  for (const r of pick.slice(0, 100)) line(r, "Add", () => setMag(r, true), r.issue ? "In magazine of " + niceDate(r.issue) : r.site + " · " + bucketOf(r));
+  // one bar: the one or two buttons, and what is happening
+  const bar = el("div", "magbar");
+  if (onPhone) bar.append(el("p", "src", "Tick articles here any time. The PDF is made on your laptop: open Marginalia in Chrome and press Build."));
+  else {
+    const go = el("button", "go solid", magBusy ? "Building…" : "1 · Build the PDF"); go.disabled = magBusy || !n; go.onclick = buildIssue;
+    const save = el("button", "go" + (magBuilt.length ? " solid" : ""), "2 · Save as PDF"); save.disabled = magBusy || !document.querySelector("#magout .pg"); save.onclick = saveIssue;
+    const btns = el("div", "magbtns"); btns.append(go, save); bar.append(btns);
+  }
+  const st = el("p", "src"); st.id = "magstatus"; st.textContent = magNote;
+  if (magUndo) { const u = el("button", "linkish", "Undo (I didn't save it)"); u.onclick = undoIssue; st.append(" ", u); }
+  bar.append(st); main.append(bar);
+  if (magHelp && !onPhone){
+    const help = el("div", "maghelp");
+    help.append(el("p", "label", addon ? "The add-on needs a reload" : "This page can't see the Marginalia add-on"), el("p", "src", "Building needs the add-on, because it reads articles with your sign-ins. Check these, in order:"));
+    const ol = el("ol", "src");
+    ["Are you in Chrome? The add-on lives only there.", "Open chrome://extensions and click the round arrow on Marginalia.", "Refresh this page, then press Build again."].forEach((t) => ol.append(el("li", "", t)));
+    help.append(ol); main.append(help);
+  }
+
+  // one list: a tick means "in the next issue"
+  main.append(lab("Tick what goes in"));
+  const rest = live.filter((r) => !r.mag && !isRead(r)), old = rest.filter((r) => r.issue).length;
+  const rows = [...next, ...rest.filter((r) => magShowOld || !r.issue)];
+  for (const r of rows.slice(0, 150)){
+    const row = el("label", "mag-row pick"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!r.mag; cb.disabled = magBusy;
+    cb.onchange = () => { setMag(r, cb.checked); render(); };
+    const box = el("div"); box.append(el("span", "mag-t", r.title));
+    const meta = el("p", "src", r.site + " · " + bucketOf(r) + (r.issue ? " · in magazine of " + niceDate(r.issue) : ""));
+    const ms = el("span", "mag-st" + (magStatus[r.id]?.bad ? " bad" : "")); ms.id = "ms-" + r.id; ms.textContent = magStatus[r.id]?.t || "";
+    box.append(meta, ms); row.append(cb, box); main.append(row);
+  }
+  if (!rows.length) main.append(el("p", "src", "Nothing unread to pick."));
+  for (const f of magFiles){
+    const row = el("label", "mag-row pick"), cb = el("input"); cb.type = "checkbox"; cb.checked = f.on; cb.disabled = magBusy; cb.onchange = () => { f.on = cb.checked; render(); };
+    const box = el("div"); box.append(el("span", "mag-t", f.name), el("p", "src", "A PDF from this computer"));
+    const ms = el("span", "mag-st" + (magStatus[f.id]?.bad ? " bad" : "")); ms.id = "ms-" + f.id; ms.textContent = magStatus[f.id]?.t || "";
+    box.append(ms); row.append(cb, box); main.append(row);
+  }
+  const extras = el("p", "src"); extras.style.marginTop = "12px";
+  if (old){ const t = el("button", "linkish", magShowOld ? "Hide the ones already in a magazine" : `Show ${old} already in a magazine`); t.onclick = () => { magShowOld = !magShowOld; render(); }; extras.append(t, " · "); }
+  if (!onPhone){
+    const add = el("button", "linkish", "Add a PDF from my computer"), file = el("input"); file.type = "file"; file.accept = "application/pdf"; file.multiple = true; file.style.display = "none";
+    file.onchange = async () => { for (const f of file.files) magFiles.push({ id: "f" + Date.now() + Math.round(Math.random() * 1e4), name: f.name.replace(/\.pdf$/i, "").replace(/[_-]+/g, " ").trim(), bytes: new Uint8Array(await f.arrayBuffer()), on: true }); render(); };
+    add.onclick = () => file.click(); extras.append(add, file);
+  }
+  main.append(extras);
 
   const issues = {}; data.readings.filter((r) => r.issue).forEach((r) => (issues[r.issue] ||= []).push(r));
   const dates = Object.keys(issues).sort().reverse();
@@ -684,11 +796,16 @@ function renderMagazine(){
     const head = el("button", "pl"), rowEl = el("div", "pl-row");
     rowEl.append(el("span", "", "Issue of " + niceDate(d)), el("span", "", issues[d].length + (issues[d].length === 1 ? " article" : " articles")));
     head.append(rowEl); head.onclick = () => { openIssue = openIssue === d ? null : d; render(); }; main.append(head);
-    if (openIssue === d) for (const r of issues[d]) line(r, "Add again", () => setMag(r, true), r.site + (isRead(r) ? " · read" : " · not read yet"));
+    if (openIssue === d) for (const r of issues[d]){
+      const row = el("div", "mag-row"), box = el("div"); const a = el("a", "", r.title); a.href = safeUrl(r.url); a.target = "_blank"; a.rel = "noopener";
+      box.append(a, el("p", "src", r.site + (isRead(r) ? " · read" : " · not read yet")));
+      const again = el("button", "linkish", "Add again"); again.onclick = () => { setMag(r, true); render(); }; row.append(box, again); main.append(row);
+    }
   }
 }
 
 function render(){
+  document.getElementById("magout").classList.toggle("on", state.tab === "magazine" && !view);
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
   if (incoming && sb && !user && view !== "signin") { view = "signin"; authMsg = "Sign in to save what you shared."; }
   if (view === "signin") return renderSignin();
